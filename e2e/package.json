@@ -1,0 +1,11 @@
+{
+  "name": "e2e-capturas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capturas": "node capturas.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0"
+  }
+}

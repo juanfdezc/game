@@ -1,0 +1,42 @@
+# Blueprint de Render (plan gratuito) para el backend Flask.
+# Render > New > Blueprint > este repositorio. Los valores marcados con "sync: false"
+# son secretos: Render los pide al crear el servicio y NUNCA se guardan en el repo.
+services:
+  - type: web
+    name: videojuegos-api
+    runtime: python
+    plan: free
+    region: frankfurt            # misma región que Supabase (eu-central-1)
+    rootDir: 2-backend-flask
+    buildCommand: pip install -r requirements.txt
+    # Crea el admin si no existe (idempotente) y arranca gunicorn (1 worker: 512 MB del plan free)
+    startCommand: flask --app app init-admin && gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: APP_ENV
+        value: production
+      - key: TRUST_PROXY        # Render pone un proxy delante: IP real y https correctos
+        value: "1"
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_BUCKET
+        value: juegos-imagenes
+      - key: JWT_EXPIRES_HOURS
+        value: "8"
+      - key: ADMIN_USER
+        value: admin
+      - key: JWT_SECRET         # Render genera un valor aleatorio fuerte
+        generateValue: true
+      - key: DATABASE_URL       # cadena del pooler de Supabase (puerto 6543, sslmode=require)
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: CORS_ORIGINS       # https://<proyecto>.pages.dev
+        sync: false

@@ -7,6 +7,7 @@ import io
 import os
 import sys
 
+import jwt
 import requests
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5001").rstrip("/")
@@ -27,6 +28,11 @@ def check(name, condition, detail=""):
 
 
 def main():
+    print("Salud y cabeceras")
+    r = requests.get(f"{BASE}/api/health")
+    check("GET /api/health -> 200", r.status_code == 200, r.text)
+    check("cabecera X-Content-Type-Options: nosniff", r.headers.get("X-Content-Type-Options") == "nosniff")
+
     print("Listado público")
     r = requests.get(f"{BASE}/api/games")
     check("GET /api/games -> 200 sin autenticación", r.status_code == 200)
@@ -76,11 +82,39 @@ def main():
     check("upload sin token -> 401",
           requests.post(f"{BASE}/api/upload", files={"file": ("a.png", io.BytesIO(png))}).status_code == 401)
 
+    print("Seguridad (validación y subida)")
+    for campo, valor in (("url", "javascript:alert(1)"), ("imagen", "javascript:alert(1)"),
+                         ("imagen", "data:text/html,<script>alert(1)</script>"), ("imagen", "/images/../app.py")):
+        r = requests.put(f"{BASE}/api/games/{game_id}", json={campo: valor}, headers=auth)
+        check(f"PUT {campo}={valor[:25]!r} -> 400", r.status_code == 400, r.text)
+    r = requests.post(f"{BASE}/api/games", json={**new_game, "nombre": "x" * 151}, headers=auth)
+    check("POST nombre de 151 caracteres -> 400", r.status_code == 400)
+    r = requests.post(f"{BASE}/api/upload", files={"file": ("falsa.png", io.BytesIO(b"<html>no soy png</html>"))}, headers=auth)
+    check("upload con extensión .png pero contenido HTML -> 400", r.status_code == 400, r.text)
+    sin_exp = jwt.encode({"sub": USER}, "cualquier-cosa", algorithm="HS256")
+    check("token firmado con otra clave -> 401",
+          requests.post(f"{BASE}/api/games", json=new_game, headers={"Authorization": f"Bearer {sin_exp}"}).status_code == 401)
+
+    print("La imagen se borra del almacenamiento al borrar el juego")
+    r = requests.post(f"{BASE}/api/upload", files={"file": ("b.png", io.BytesIO(png), "image/png")}, headers=auth)
+    img_url = r.json().get("url", "")
+    r = requests.post(f"{BASE}/api/games", json={**new_game, "imagen": img_url}, headers=auth)
+    check("POST con la imagen subida -> 201", r.status_code == 201, r.text)
+    check("la imagen existe antes de borrar", requests.get(img_url).status_code == 200)
+    requests.delete(f"{BASE}/api/games/{r.json()['id']}", headers=auth)
+    check("tras DELETE la imagen ya no se sirve", requests.get(img_url).status_code in (400, 404))
+
     print("Borrado")
     check("DELETE sin token -> 401", requests.delete(f"{BASE}/api/games/{game_id}").status_code == 401)
     check("DELETE -> 204", requests.delete(f"{BASE}/api/games/{game_id}", headers=auth).status_code == 204)
     check("GET tras borrar -> 404", requests.get(f"{BASE}/api/games/{game_id}").status_code == 404)
     check("DELETE repetido -> 404", requests.delete(f"{BASE}/api/games/{game_id}", headers=auth).status_code == 404)
+
+    if os.environ.get("TEST_RATE_LIMIT") == "1":
+        print("Límite de intentos de login")
+        codigos = [requests.post(f"{BASE}/api/auth/login", json={"username": USER, "password": "mal"}).status_code
+                   for _ in range(12)]
+        check("tras 10 intentos fallidos en un minuto -> 429", 429 in codigos, codigos)
 
     print(f"\n{passed} correctos, {failed} fallidos")
     sys.exit(1 if failed else 0)

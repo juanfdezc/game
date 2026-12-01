@@ -14,15 +14,19 @@ const cargando = ref(true)
 const error = ref('')
 const mostrarLogin = ref(false)
 const formulario = ref(null) // null = cerrado, { juego } = abierto (juego null => añadir)
+const despertando = ref(false) // la primera carga tarda: el backend gratuito puede estar dormido
 
 async function cargarJuegos() {
   error.value = ''
+  const aviso = setTimeout(() => (despertando.value = true), 4000)
   try {
     juegos.value = await getJuegos()
   } catch (e) {
     error.value = `No se pudo conectar con el backend: ${mensajeError(e)}`
   } finally {
+    clearTimeout(aviso)
     cargando.value = false
+    despertando.value = false
   }
 }
 
@@ -115,7 +119,10 @@ const juegosFiltrados = computed(() => {
 
         <p v-if="errorAccion" class="app__error app__error--inline">{{ errorAccion }}</p>
         <p v-if="error" class="app__error">{{ error }}</p>
-        <p v-else-if="cargando" class="app__loading">Cargando videojuegos...</p>
+        <p v-else-if="cargando" class="app__loading">
+          Cargando videojuegos...
+          <template v-if="despertando"><br />El servidor se está despertando, puede tardar hasta un minuto.</template>
+        </p>
         <GameList
           v-else
           :juegos="juegosFiltrados"

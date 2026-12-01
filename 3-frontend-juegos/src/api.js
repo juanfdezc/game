@@ -2,7 +2,9 @@ import axios from 'axios'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://127.0.0.1:5001',
-  timeout: 10000,
+  // En Render (plan gratuito) el backend se duerme y tarda ~30-60 s en despertar:
+  // en producción se usa un timeout mayor (VITE_API_TIMEOUT, en milisegundos).
+  timeout: Number(import.meta.env.VITE_API_TIMEOUT) || 10000,
 })
 
 const TOKEN_KEY = 'token'

@@ -5,7 +5,14 @@
 2-backend-flask/     Ej. 2: API REST en Flask + PostgreSQL (docker-compose, SQL inicial, tests)
 3-frontend-juegos/   Ej. 3: app de videojuegos de la P1B consumiendo el backend del ej. 2
 vite-project/        App original de la P1B (sin tocar, solo referencia)
+e2e/                 Recorrido visual con Playwright (capturas) y comparador de capturas
+docs/                Guía de despliegue en la nube y capturas de cada pantalla/proceso
+render.yaml          Blueprint de Render (backend, plan gratuito)
 ```
+
+> **Despliegue alternativo en la nube (gratuito):** frontend en **Cloudflare Pages**, backend en **Render**
+> y PostgreSQL + imágenes en **Supabase**. Pasos, variables de entorno, revisión de seguridad y pruebas en
+> [`docs/DESPLIEGUE-CLOUD.md`](docs/DESPLIEGUE-CLOUD.md). Capturas en [`docs/capturas/`](docs/capturas/).
 
 Requisitos: Node ≥ 20.19 (o ≥ 22.12), Python ≥ 3.10, Docker Desktop abierto (PostgreSQL y pgAdmin corren en contenedores).
 Puertos usados: 5434 (PostgreSQL), 5050 (pgAdmin), 5001 (API), 5173 (frontend).
@@ -71,6 +78,7 @@ Se usa el puerto 5001 porque en macOS el 5000 lo ocupa AirPlay. Al arrancar se c
 | PUT | `/api/games/<id>` | sí | Editar (campos parciales) |
 | DELETE | `/api/games/<id>` | sí | Eliminar |
 | POST | `/api/upload` | sí | Subir imagen (multipart, campo `file`) → `{url}` |
+| GET | `/api/health` | no | Estado del backend y de la conexión a la BD |
 
 ### 4. Tests (sin frontend)
 
@@ -80,7 +88,7 @@ Con el backend arrancado:
 python tests/test_api.py            # o: python tests/test_api.py http://127.0.0.1:5001
 ```
 
-Comprueba listado público, búsqueda/orden, login, rechazo sin token o con token inválido, CRUD completo, validaciones (400/404), subida de imágenes y borrado. Borra el juego que crea (la imagen de prueba queda en `uploads/`).
+Comprueba salud y cabeceras, listado público, búsqueda/orden, login, rechazo sin token o con token inválido, CRUD completo, validaciones (400/404), protección XSS (`javascript:`/`data:`), subida de imágenes (contenido real, no solo extensión), borrado de la imagen al borrar el juego y borrado. Con `TEST_RATE_LIMIT=1` comprueba también el límite de intentos de login (429).
 
 ## Ejercicio 3 — Frontend conectado al backend
 
@@ -117,7 +125,9 @@ npm run dev                 # http://localhost:5173
 4. Solo `GET /api/games` y `GET /api/games/<id>` son públicos; crear, editar, borrar y subir imágenes exigen token.
 5. En el frontend el token se guarda en `localStorage` y un interceptor de Axios lo añade a cada petición. Si el backend responde 401 al borrar, se cierra la sesión.
 
-Se eligió JWT porque es *stateless* y encaja bien con una SPA que habla con una API separada. Limitaciones asumidas para la práctica: `JWT_SECRET` debe cambiarse en producción, no hay registro de usuarios ni roles (un único admin sembrado), y `localStorage` es accesible a scripts de la página (en producción, cookie `HttpOnly` + HTTPS).
+Se eligió JWT porque es *stateless* y encaja bien con una SPA que habla con una API separada. Limitaciones asumidas para la práctica: no hay registro de usuarios ni roles (un único admin sembrado), y `localStorage` es accesible a scripts de la página (mitigado con una CSP estricta en Cloudflare).
+
+Con `APP_ENV=production` el backend no arranca si `JWT_SECRET` (≥ 32 caracteres) o `ADMIN_PASSWORD` (≥ 12) no están definidos con valores seguros. El login está limitado a 10 intentos/minuto por IP.
 
 ## Solución para subir imágenes
 
@@ -127,4 +137,4 @@ Se eligió JWT porque es *stateless* y encaja bien con una SPA que habla con una
 2. **Almacenamiento de objetos (S3, Cloudinary, Supabase Storage…).** Es la opción para producción: el disco del servidor no escala ni sobrevive a redespliegues. El backend puede generar una *URL prefirmada* y el navegador sube directamente al bucket; en la BD solo se guarda la URL.
 3. **Guardar la imagen en PostgreSQL** (`bytea`/base64). Sencillo y transaccional, pero infla la BD y las copias de seguridad, y se sirve peor con caché; solo para imágenes muy pequeñas.
 
-Mejoras pendientes de la opción 1: validar el contenido real (no solo la extensión), redimensionar/miniaturas y borrar del disco la imagen antigua al editar o eliminar un juego.
+En la nube se usa la **opción 2** (Supabase Storage), porque el disco de Render es efímero: `STORAGE_BACKEND=supabase` (ver `2-backend-flask/storage.py`). En ambos modos se valida el contenido real del fichero (firma PNG/JPEG/GIF/WebP) y se borra la imagen antigua al editar o eliminar un juego. Pendiente: redimensionar/miniaturas.
