@@ -1,5 +1,58 @@
 # Práctica 1C — Consumo de APIs y backend propio
 
+## Entrega — para el profesor
+
+### Cómo entrar
+
+| | |
+|---|---|
+| **Web (frontend)** | **https://videojuegos-portal.pages.dev** |
+| API (backend) | https://videojuegos-api-4se1.onrender.com/api/games · salud: [`/api/health`](https://videojuegos-api-4se1.onrender.com/api/health) |
+| Usuario administrador | `admin` — **la contraseña se entrega aparte** (comentario de la entrega); no está en el repositorio |
+
+- Sin iniciar sesión se puede ver el catálogo, buscar, ordenar, ver las keywords y jugar al Memory.
+- Con **Iniciar sesión (administrar)** aparecen **Añadir juego**, **Editar** y **Eliminar**; al añadir se puede subir una imagen desde el ordenador.
+- ⏱️ El backend usa el plan gratuito de Render: si lleva 15 min sin uso, **la primera carga tarda ~30-60 s**
+  (la web muestra *"El servidor se está despertando…"*). Después va a velocidad normal.
+
+### Qué se ha hecho (resumen del proceso)
+
+La aplicación (Vue 3 + Vite, Flask, PostgreSQL) funcionaba en local con Docker Compose y en una máquina
+virtual de Google Cloud. Se ha preparado una **arquitectura alternativa con planes gratuitos**:
+
+```
+Cloudflare Pages (frontend)  ──►  Render (backend Flask)  ──►  Supabase (PostgreSQL + imágenes)
+```
+
+1. **Análisis y referencia visual** — se recorrió la app original con Playwright y se guardaron capturas de cada
+   pantalla: [`docs/capturas/00-original-local/`](docs/capturas/00-original-local/).
+2. **Revisión de seguridad** — se encontraron y corrigieron, entre otros, un **XSS almacenado**
+   (se podía guardar un enlace `javascript:` — [antes](docs/capturas/00-original-local/21-VULNERABLE-url-javascript.png) /
+   [después](docs/capturas/03-produccion/21-validacion-url-peligrosa.png)), credenciales por defecto en producción,
+   login sin límite de intentos, subidas validadas solo por extensión y tablas expuestas por la API pública de Supabase.
+3. **Backend preparado para la nube** — configuración por variables de entorno, imágenes en Supabase Storage
+   (el disco de Render se borra en cada despliegue), `gunicorn`, `/api/health`, CORS restringido y cabeceras de seguridad.
+   Sigue funcionando igual en local con Docker Compose.
+4. **Supabase** — esquema + los 15 juegos de ejemplo, RLS, usuario de base de datos con permisos mínimos y bucket de imágenes
+   ([`sql/supabase/03_seguridad.sql`](2-backend-flask/sql/supabase/03_seguridad.sql)).
+5. **Pruebas antes de subir** — 36 pruebas automáticas de la API ([`tests/test_api.py`](2-backend-flask/tests/test_api.py))
+   en local, contra Supabase y en producción; recorrido de 26 pasos con Playwright en cada entorno; y comparación
+   píxel a píxel con el original: **diseño idéntico (0 píxeles distintos)**.
+6. **Despliegue** — Render (backend, [`render.yaml`](render.yaml)) y Cloudflare Pages (frontend), ambos conectados a
+   GitHub: cada `git push` a `main` vuelve a desplegar.
+
+📄 Detalle completo (pasos, variables de entorno, seguridad, límites gratuitos, pruebas):
+**[`docs/DESPLIEGUE-CLOUD.md`](docs/DESPLIEGUE-CLOUD.md)**
+📸 Capturas de cada pantalla y proceso: **[`docs/capturas/`](docs/capturas/)** — en producción:
+[portada](docs/capturas/03-produccion/02-portada.png) ·
+[sesión iniciada](docs/capturas/03-produccion/13-sesion-iniciada.png) ·
+[juego creado con imagen](docs/capturas/03-produccion/16-juego-creado.png) ·
+[imagen en Supabase](docs/capturas/03-produccion/17-imagen-almacenada.png) ·
+[móvil](docs/capturas/03-produccion/26-movil.png)
+
+---
+
+
 ```
 1-usuarios-api/      Ej. 1: Vue 3 + Axios contra https://dummyjson.com/users
 2-backend-flask/     Ej. 2: API REST en Flask + PostgreSQL (docker-compose, SQL inicial, tests)
