@@ -70,7 +70,7 @@ class SupabaseStorage:
             f"{self.api}/{self.bucket}/{nombre}",
             data=datos,
             headers={**self.headers, "Content-Type": MIME[fmt], "x-upsert": "false",
-                     "Cache-Control": "max-age=31536000"},
+                     "Cache-Control": "max-age=3600"},
             timeout=30,
         )
         if r.status_code >= 300:

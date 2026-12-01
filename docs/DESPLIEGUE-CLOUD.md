@@ -120,8 +120,10 @@ están solo en `2-backend-flask/.env.supabase` (local, permisos `600`, ignorado)
 
 | Prueba | Resultado |
 |---|---|
-| `tests/test_api.py` contra backend local (docker-compose) | 36/36 |
-| `tests/test_api.py` contra Supabase (pooler + rol mínimo, gunicorn) incl. límite de login | 37/37 |
+| `tests/test_api.py` contra backend local (docker-compose, `uploads/`) | 36/36 |
+| `tests/test_api.py` contra Supabase Postgres + Storage (pooler, rol mínimo, gunicorn, `APP_ENV=production`) | 36/36 |
+| Ídem con `TEST_RATE_LIMIT=1` (límite de intentos de login → 429) | 37/37 |
+| Tras las pruebas: bucket sin ficheros huérfanos y solo los 15 juegos de ejemplo | OK |
 | Acceso anónimo a la API REST y Storage de Supabase | denegado |
 | Recorrido E2E Playwright (26 pasos) sobre la build servida con `wrangler pages dev` (cabeceras reales de Cloudflare) | sin errores de CSP |
 | Comparación píxel a píxel original vs. modificado (`e2e/comparar.mjs`) | 0 píxeles distintos |

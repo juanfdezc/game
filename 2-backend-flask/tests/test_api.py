@@ -75,8 +75,9 @@ def main():
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
     r = requests.post(f"{BASE}/api/upload", files={"file": ("a.png", io.BytesIO(png), "image/png")}, headers=auth)
     check("upload PNG -> 201 con url", r.status_code == 201 and "url" in r.json(), r.text)
-    if r.status_code == 201:
-        check("la imagen subida se sirve", requests.get(r.json()["url"]).content == png)
+    img_url = r.json().get("url", "") if r.status_code == 201 else ""
+    if img_url:
+        check("la imagen subida se sirve", requests.get(img_url).content == png)
     r = requests.post(f"{BASE}/api/upload", files={"file": ("a.exe", io.BytesIO(b"x"))}, headers=auth)
     check("upload extensión no permitida -> 400", r.status_code == 400)
     check("upload sin token -> 401",
@@ -96,13 +97,14 @@ def main():
           requests.post(f"{BASE}/api/games", json=new_game, headers={"Authorization": f"Bearer {sin_exp}"}).status_code == 401)
 
     print("La imagen se borra del almacenamiento al borrar el juego")
-    r = requests.post(f"{BASE}/api/upload", files={"file": ("b.png", io.BytesIO(png), "image/png")}, headers=auth)
-    img_url = r.json().get("url", "")
+    # Se reutiliza la imagen subida arriba para no dejar ficheros huérfanos en el almacenamiento.
+    # Para comprobar el borrado se evita la caché de la CDN (Supabase) con un parámetro único.
+    sin_cache = lambda url: requests.get(url, params={"nocache": os.urandom(4).hex()}, headers={"Cache-Control": "no-cache"})
     r = requests.post(f"{BASE}/api/games", json={**new_game, "imagen": img_url}, headers=auth)
     check("POST con la imagen subida -> 201", r.status_code == 201, r.text)
-    check("la imagen existe antes de borrar", requests.get(img_url).status_code == 200)
+    check("la imagen existe antes de borrar", sin_cache(img_url).status_code == 200)
     requests.delete(f"{BASE}/api/games/{r.json()['id']}", headers=auth)
-    check("tras DELETE la imagen ya no se sirve", requests.get(img_url).status_code in (400, 404))
+    check("tras DELETE la imagen ya no existe en el almacenamiento", sin_cache(img_url).status_code in (400, 404))
 
     print("Borrado")
     check("DELETE sin token -> 401", requests.delete(f"{BASE}/api/games/{game_id}").status_code == 401)
