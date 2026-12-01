@@ -39,6 +39,20 @@ async function captura(page, nombre, descripcion, opts = {}) {
   n += 1
   const fichero = `${String(n).padStart(2, '0')}-${nombre}.png`
   await page.evaluate(() => document.fonts.ready) // evita capturar con la fuente de reserva
+  // Espera a que terminen de cargar las imágenes visibles (CDN en frío, PNG grandes...)
+  await page
+    .waitForFunction(
+      () =>
+        [...document.images]
+          .filter((img) => {
+            const r = img.getBoundingClientRect()
+            return r.bottom > 0 && r.top < innerHeight && r.width > 0
+          })
+          .every((img) => img.complete),
+      null,
+      { timeout: 15_000 },
+    )
+    .catch(() => {})
   await page.waitForTimeout(opts.espera ?? 400) // deja terminar transiciones CSS
   await page.screenshot({ path: join(OUT_DIR, fichero), fullPage: opts.fullPage ?? false })
   log.push(`| ${n} | \`${fichero}\` | ${descripcion} |`)

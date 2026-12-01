@@ -3,6 +3,15 @@
 Arquitectura alternativa a la máquina virtual de Google Cloud. El código sigue funcionando igual en local
 con `docker-compose` (valores por defecto sin cambios); todo lo nuevo se activa con variables de entorno.
 
+| Pieza | URL |
+|---|---|
+| Frontend (Cloudflare Pages) | https://videojuegos-portal.pages.dev |
+| Backend (Render, plan free) | https://videojuegos-api-4se1.onrender.com (`/api/health`) |
+| BD + imágenes (Supabase, plan free) | proyecto `practica2-videojuegos`, región `eu-central-1` |
+
+> La primera visita tras 15 min sin uso tarda ~30-60 s: Render free despierta el backend (la web muestra
+> "El servidor se está despertando…").
+
 ```
 Navegador
    │  HTML/JS/CSS estáticos + /images/*.jpg (portadas de ejemplo)
@@ -80,12 +89,23 @@ No son secretos: Vite los incrusta en el JavaScript público. **Nunca** poner cl
 
 ### 3.3 Cloudflare Pages (frontend)
 
-1. Cloudflare → Workers & Pages → **Create → Pages → Connect to Git** → este repositorio.
-2. *Root directory*: `3-frontend-juegos` · *Build command*: `npm run build` · *Output*: `dist`.
-3. Variables: `VITE_API_URL`, `VITE_API_TIMEOUT`, `NODE_VERSION` (tabla anterior).
-4. Añadir la URL final `https://<proyecto>.pages.dev` a `CORS_ORIGINS` en Render.
+Desplegado con **Wrangler (subida directa)** al proyecto `videojuegos-portal`:
 
-Alternativa sin Git: `cd 3-frontend-juegos && npm run build && npx wrangler pages deploy dist --project-name <proyecto>`.
+```bash
+npx wrangler login                                   # una vez, autoriza en el navegador
+npx wrangler pages project create videojuegos-portal --production-branch main   # una vez
+cd 3-frontend-juegos
+VITE_API_URL=https://videojuegos-api-4se1.onrender.com VITE_API_TIMEOUT=70000 \
+  npm run build && npx wrangler pages deploy dist --project-name videojuegos-portal --branch main
+```
+
+Con subida directa, **cada cambio del frontend se publica repitiendo el último comando** (Render, en cambio,
+se redespliega solo con cada `git push` a `main`). Alternativa con despliegue automático: Cloudflare →
+Workers & Pages → Create → Pages → *Connect to Git* (root `3-frontend-juegos`, build `npm run build`,
+output `dist`, variables `VITE_API_URL`, `VITE_API_TIMEOUT`, `NODE_VERSION=22`).
+
+Después, `CORS_ORIGINS=https://videojuegos-portal.pages.dev` en Render (sin barra final; en producción el
+backend no arranca si falta o es inválida).
 
 ## 4. Límites de los planes gratuitos
 
@@ -116,7 +136,7 @@ Secretos: ningún `.env` está en git (`.gitignore` raíz y por carpeta). Los va
 están solo en `2-backend-flask/.env.supabase` (local, permisos `600`, ignorado) y en el panel de Render.
 `docker-compose.yml` y `pgadmin/pgpass` contienen solo la contraseña del PostgreSQL **local** de desarrollo.
 
-## 6. Pruebas realizadas antes de subir a GitHub
+## 6. Pruebas realizadas
 
 | Prueba | Resultado |
 |---|---|
@@ -127,6 +147,11 @@ están solo en `2-backend-flask/.env.supabase` (local, permisos `600`, ignorado)
 | Acceso anónimo a la API REST y Storage de Supabase | denegado |
 | Recorrido E2E Playwright (26 pasos) sobre la build servida con `wrangler pages dev` (cabeceras reales de Cloudflare) | sin errores de CSP |
 | Comparación píxel a píxel original vs. modificado (`e2e/comparar.mjs`) | 0 píxeles distintos |
+| **Producción**: `tests/test_api.py https://videojuegos-api-4se1.onrender.com` | 36/36 |
+| **Producción**: recorrido E2E de 26 pasos en https://videojuegos-portal.pages.dev | OK (imagen en Supabase Storage) |
+| **Producción**: comparación píxel a píxel con el original (portada, página completa, login, formulario, móvil) | 0 píxeles distintos |
+| **Producción**: CORS solo para `https://videojuegos-portal.pages.dev`; CSP, HSTS, `nosniff`, `X-Frame-Options` | OK |
+| **Producción**: asesor de seguridad de Supabase; bucket sin huérfanos; 15 juegos, 1 usuario | sin avisos |
 
 Capturas de cada pantalla y proceso: [`docs/capturas/`](capturas/).
 
@@ -143,6 +168,6 @@ ENV_FILE=.env.supabase gunicorn app:app --bind 127.0.0.1:5001
 
 # Recorrido visual con capturas (credenciales solo por entorno)
 cd e2e && npm install
-FRONT_URL=https://<proyecto>.pages.dev API_URL=https://<servicio>.onrender.com \
+FRONT_URL=https://videojuegos-portal.pages.dev API_URL=https://videojuegos-api-4se1.onrender.com \
 OUT_DIR=../docs/capturas/03-produccion ADMIN_PASSWORD='…' node capturas.mjs
 ```
