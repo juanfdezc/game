@@ -89,20 +89,30 @@ No son secretos: Vite los incrusta en el JavaScript público. **Nunca** poner cl
 
 ### 3.3 Cloudflare Pages (frontend)
 
-Desplegado con **Wrangler (subida directa)** al proyecto `videojuegos-portal`:
+Proyecto `videojuegos-portal` **conectado a GitHub**: cada `git push` a `main` compila y publica el frontend
+(igual que Render con el backend). Configuración (Settings → Build):
+
+| Campo | Valor |
+|---|---|
+| Root directory | `3-frontend-juegos` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Variables (Production, texto) | `VITE_API_URL=https://videojuegos-api-4se1.onrender.com`, `VITE_API_TIMEOUT=70000`, `NODE_VERSION=22` |
+
+> ⚠️ **Antes de conectar Git hay que rellenar estos campos.** Si se conecta con la configuración vacía,
+> Cloudflare publica la **raíz del repositorio sin compilar** (código fuente, docs…) y la web deja de
+> funcionar. Ocurrió una vez durante este despliegue: se hizo *rollback* al despliegue bueno, se configuró
+> el build, se relanzó y se borró el despliegue erróneo. Ningún secreto estuvo expuesto (no hay secretos en
+> el repo), pero las pocas URLs que se pidieron en ese intervalo pueden seguir en la caché del borde de
+> Cloudflare hasta 7 días (`s-maxage=604800`; en `*.pages.dev` no se puede purgar).
+
+Despliegue manual alternativo (sin Git), por ejemplo para probar una build local:
 
 ```bash
-npx wrangler login                                   # una vez, autoriza en el navegador
-npx wrangler pages project create videojuegos-portal --production-branch main   # una vez
 cd 3-frontend-juegos
 VITE_API_URL=https://videojuegos-api-4se1.onrender.com VITE_API_TIMEOUT=70000 \
   npm run build && npx wrangler pages deploy dist --project-name videojuegos-portal --branch main
 ```
-
-Con subida directa, **cada cambio del frontend se publica repitiendo el último comando** (Render, en cambio,
-se redespliega solo con cada `git push` a `main`). Alternativa con despliegue automático: Cloudflare →
-Workers & Pages → Create → Pages → *Connect to Git* (root `3-frontend-juegos`, build `npm run build`,
-output `dist`, variables `VITE_API_URL`, `VITE_API_TIMEOUT`, `NODE_VERSION=22`).
 
 Después, `CORS_ORIGINS=https://videojuegos-portal.pages.dev` en Render (sin barra final; en producción el
 backend no arranca si falta o es inválida).

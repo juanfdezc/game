@@ -1,6 +1,6 @@
 # Capturas — https://videojuegos-portal.pages.dev
 
-Generadas con `e2e/capturas.mjs` el 2026-12-01T11:23:20.339Z.
+Generadas con `e2e/capturas.mjs` el 2026-12-01T11:34:46.132Z.
 
 | # | Fichero | Paso |
 |---|---|---|
