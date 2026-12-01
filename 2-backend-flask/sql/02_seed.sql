@@ -1,0 +1,16 @@
+INSERT INTO juegos (nombre, descripcion, anio, url, imagen) VALUES
+    ('Minecraft', 'Juego de construcción y aventura en un mundo abierto generado por bloques, donde puedes explorar, construir y sobrevivir.', 2011, 'https://www.minecraft.net/es-es', '/images/minecraft.jpg'),
+    ('GTA V', 'Juego de mundo abierto y acción en la ciudad ficticia de Los Santos, con una historia criminal y multijugador online.', 2013, 'https://www.rockstargames.com/gta-v', '/images/gta-v.jpg'),
+    ('Tetris', 'Juego clásico de puzzle donde encajas piezas de bloques que caen para completar líneas y sumar puntos.', 1984, 'https://www.tetris.com/', '/images/tetris.jpg'),
+    ('EA Sports FC 26', 'Simulador de fútbol con clubes y selecciones oficiales, modos de carrera y partidas online contra otros jugadores.', 2025, 'https://www.ea.com/es-es/games/ea-sports-fc', '/images/ea-sports-fc-26.png'),
+    ('The Legend of Zelda: Breath of the Wild', 'Aventura de exploración en un mundo abierto fantástico lleno de puzzles, santuarios y combate contra criaturas.', 2017, 'https://www.zelda.com/breath-of-the-wild/', '/images/zelda-botw.jpg'),
+    ('Stardew Valley', 'Simulador de granja y vida tranquila donde cultivas, pescas y entablas amistad con los habitantes de un pueblo.', 2016, 'https://www.stardewvalley.net/', '/images/stardew-valley.jpg'),
+    ('Hollow Knight', 'Aventura de plataformas y exploración en un reino subterráneo oscuro habitado por insectos y criaturas misteriosas.', 2017, 'https://www.hollowknight.com/', '/images/hollow-knight.jpg'),
+    ('Among Us', 'Juego multijugador de deducción social en una nave espacial, donde tripulantes buscan descubrir al impostor.', 2018, 'https://www.innersloth.com/games/among-us/', '/images/among-us.jpg'),
+    ('Celeste', 'Juego de plataformas desafiante donde escalas una montaña superando saltos precisos y una emotiva historia personal.', 2018, 'https://www.celestegame.com/', '/images/celeste.jpg'),
+    ('Portal 2', 'Juego de puzzle en primera persona donde resuelves pruebas con portales y física en laboratorios llenos de humor.', 2011, 'https://www.thinkwithportals.com/', '/images/portal-2.jpg'),
+    ('Rocket League', 'Fútbol con coches propulsados por cohetes, partidas multijugador rápidas y competitivas online.', 2015, 'https://www.rocketleague.com/', '/images/rocket-league.jpg'),
+    ('The Witcher 3: Wild Hunt', 'Aventura de rol en un mundo abierto de fantasía oscura, con monstruos, decisiones morales y misiones memorables.', 2015, 'https://www.thewitcher.com/', '/images/the-witcher-3.jpg'),
+    ('Mario Kart 8 Deluxe', 'Carreras de karts arcade con objetos, circuitos coloridos y multijugador local y online con personajes de Nintendo.', 2017, 'https://www.nintendo.com/es-es/Juegos/Nintendo-Switch/Mario-Kart-8-Deluxe-1173609.html', '/images/mario-kart-8.jpg'),
+    ('Hades', 'Roguelike de acción donde escapas del inframundo griego con combates frenéticos, armas míticas y diálogos con dioses.', 2020, 'https://www.supergiantgames.com/games/hades/', '/images/hades.jpg'),
+    ('Elden Ring', 'Rol de acción en un vasto mundo abierto oscuro, con jefes colosales, combate exigente y lore creado junto a un autor de fantasía.', 2022, 'https://www.bandainamcoent.com/games/elden-ring', '/images/elden-ring.jpg');

@@ -1,0 +1,90 @@
+"""Test de integración de la API sin depender del frontend.
+
+Requisitos: backend arrancado (python app.py) y PostgreSQL con los datos iniciales.
+Uso:  python tests/test_api.py [URL_BASE]      (por defecto http://127.0.0.1:5001)
+"""
+import io
+import os
+import sys
+
+import requests
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5001").rstrip("/")
+USER = os.environ.get("ADMIN_USER", "admin")
+PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin1234")
+
+passed = failed = 0
+
+
+def check(name, condition, detail=""):
+    global passed, failed
+    if condition:
+        passed += 1
+        print(f"  OK    {name}")
+    else:
+        failed += 1
+        print(f"  FALLO {name} {detail}")
+
+
+def main():
+    print("Listado público")
+    r = requests.get(f"{BASE}/api/games")
+    check("GET /api/games -> 200 sin autenticación", r.status_code == 200)
+    check("hay juegos cargados", len(r.json()) >= 15)
+    r = requests.get(f"{BASE}/api/games", params={"q": "zelda"})
+    check("búsqueda ?q=zelda filtra", len(r.json()) == 1 and "Zelda" in r.json()[0]["nombre"])
+    r = requests.get(f"{BASE}/api/games", params={"orden": "nombre"})
+    nombres = [g["nombre"] for g in r.json()]
+    check("orden=nombre ordena alfabéticamente", nombres == sorted(nombres))
+
+    print("Autenticación")
+    new_game = {"nombre": "Test Game", "descripcion": "d", "anio": 2024, "url": "https://x.com", "imagen": ""}
+    check("POST sin token -> 401", requests.post(f"{BASE}/api/games", json=new_game).status_code == 401)
+    check("POST con token inválido -> 401",
+          requests.post(f"{BASE}/api/games", json=new_game, headers={"Authorization": "Bearer xxx"}).status_code == 401)
+    check("login con credenciales malas -> 401",
+          requests.post(f"{BASE}/api/auth/login", json={"username": USER, "password": "mal"}).status_code == 401)
+    r = requests.post(f"{BASE}/api/auth/login", json={"username": USER, "password": PASSWORD})
+    check("login correcto -> 200 con token", r.status_code == 200 and "token" in r.json(), r.text)
+    auth = {"Authorization": f"Bearer {r.json()['token']}"}
+
+    print("CRUD")
+    r = requests.post(f"{BASE}/api/games", json=new_game, headers=auth)
+    check("POST /api/games -> 201", r.status_code == 201, r.text)
+    game_id = r.json()["id"]
+    check("GET /api/games/<id> devuelve el creado", requests.get(f"{BASE}/api/games/{game_id}").json()["nombre"] == "Test Game")
+    check("POST inválido (sin nombre) -> 400",
+          requests.post(f"{BASE}/api/games", json={"anio": 2000}, headers=auth).status_code == 400)
+    check("POST inválido (anio no numérico) -> 400",
+          requests.post(f"{BASE}/api/games", json={"nombre": "x", "anio": "abc"}, headers=auth).status_code == 400)
+
+    r = requests.put(f"{BASE}/api/games/{game_id}", json={"nombre": "Test Game 2", "anio": 2025}, headers=auth)
+    check("PUT -> 200 y cambios aplicados", r.status_code == 200 and r.json()["nombre"] == "Test Game 2" and r.json()["anio"] == 2025, r.text)
+    check("PUT conserva campos no enviados", r.json()["descripcion"] == "d")
+    check("PUT sin token -> 401", requests.put(f"{BASE}/api/games/{game_id}", json={"nombre": "z"}).status_code == 401)
+    check("PUT id inexistente -> 404",
+          requests.put(f"{BASE}/api/games/999999", json={"nombre": "z"}, headers=auth).status_code == 404)
+
+    print("Subida de imágenes")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+    r = requests.post(f"{BASE}/api/upload", files={"file": ("a.png", io.BytesIO(png), "image/png")}, headers=auth)
+    check("upload PNG -> 201 con url", r.status_code == 201 and "url" in r.json(), r.text)
+    if r.status_code == 201:
+        check("la imagen subida se sirve", requests.get(r.json()["url"]).content == png)
+    r = requests.post(f"{BASE}/api/upload", files={"file": ("a.exe", io.BytesIO(b"x"))}, headers=auth)
+    check("upload extensión no permitida -> 400", r.status_code == 400)
+    check("upload sin token -> 401",
+          requests.post(f"{BASE}/api/upload", files={"file": ("a.png", io.BytesIO(png))}).status_code == 401)
+
+    print("Borrado")
+    check("DELETE sin token -> 401", requests.delete(f"{BASE}/api/games/{game_id}").status_code == 401)
+    check("DELETE -> 204", requests.delete(f"{BASE}/api/games/{game_id}", headers=auth).status_code == 204)
+    check("GET tras borrar -> 404", requests.get(f"{BASE}/api/games/{game_id}").status_code == 404)
+    check("DELETE repetido -> 404", requests.delete(f"{BASE}/api/games/{game_id}", headers=auth).status_code == 404)
+
+    print(f"\n{passed} correctos, {failed} fallidos")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

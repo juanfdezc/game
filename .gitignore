@@ -1,0 +1,22 @@
+# Secretos y entornos locales
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Dependencias y builds
+node_modules/
+dist/
+__pycache__/
+.venv/
+
+# Sistema / editor / herramientas locales
+.DS_Store
+.claude/settings.local.json
+.playwright-mcp/
+.wrangler/
+
+# Capturas de la entrega (no se suben)
+Captura de pantalla*.png
