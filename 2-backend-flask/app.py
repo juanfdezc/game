@@ -48,8 +48,10 @@ if PRODUCTION:
         problemas.append("JWT_SECRET debe tener al menos 32 caracteres")
     if len(os.environ.get("ADMIN_PASSWORD", "")) < 12 or ADMIN_PASSWORD == "admin1234":
         problemas.append("ADMIN_PASSWORD debe definirse con al menos 12 caracteres")
-    if any(o == "*" or not o.startswith(("https://", "http://localhost")) for o in CORS_ORIGINS):
-        problemas.append("CORS_ORIGINS solo admite orígenes https:// concretos (o localhost)")
+    if not os.environ.get("CORS_ORIGINS", "").strip():
+        problemas.append("CORS_ORIGINS no definida (p. ej. https://<proyecto>.pages.dev)")
+    elif any(o == "*" or o.endswith("/") or not o.startswith(("https://", "http://localhost")) for o in CORS_ORIGINS):
+        problemas.append("CORS_ORIGINS solo admite orígenes https:// concretos, sin barra final (o localhost)")
     if problemas:
         raise RuntimeError("Configuración de producción inválida: " + "; ".join(problemas))
 
